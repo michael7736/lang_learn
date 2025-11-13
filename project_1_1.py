@@ -54,25 +54,115 @@ except ImportError:
 # Step 1: Configuration and Model Setup
 # ============================================================================
 
-# Check for API key
-api_key = os.getenv("ANTHROPIC_API_KEY")
-if not api_key:
-    print(
-        "❌ 错误: ANTHROPIC_API_KEY 未设置\n"
-        "请通过以下方式之一设置:\n"
-        "1. 创建 .env 文件并添加: ANTHROPIC_API_KEY=your-key\n"
-        "2. 设置环境变量: export ANTHROPIC_API_KEY='your-key'"
-    )
-    raise EnvironmentError("ANTHROPIC_API_KEY is required")
-else:
-    # 只显示密钥的前缀和后缀，保护隐私
-    masked_key = f"{api_key[:10]}...{api_key[-4:]}"
-    print(f"✅ API 密钥已加载: {masked_key}")
+def get_model():
+    """
+    Initialize and return the LLM model based on configuration.
 
-model = init_chat_model(
-    "claude-sonnet-4-5-20250929",
-    temperature=0
-)
+    Supports multiple providers:
+    - anthropic: Direct Anthropic API
+    - openrouter: OpenRouter unified API (recommended)
+    - openai: Direct OpenAI API
+
+    Returns:
+        Initialized chat model
+    """
+    provider = os.getenv("LLM_PROVIDER", "anthropic").lower()
+    temperature = float(os.getenv("MODEL_TEMPERATURE", "0"))
+
+    print(f"\n🤖 正在初始化 LLM 提供者: {provider}")
+    print("="*60)
+
+    if provider == "openrouter":
+        # OpenRouter 配置
+        api_key = os.getenv("OPENROUTER_API_KEY")
+        if not api_key:
+            print(
+                "❌ 错误: OPENROUTER_API_KEY 未设置\n"
+                "请在 .env 文件中添加: OPENROUTER_API_KEY=your-key\n"
+                "获取地址: https://openrouter.ai/keys"
+            )
+            raise EnvironmentError("OPENROUTER_API_KEY is required")
+
+        model_name = os.getenv("OPENROUTER_MODEL", "anthropic/claude-3.5-sonnet")
+        base_url = os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1")
+        app_name = os.getenv("OPENROUTER_APP_NAME", "LangGraph-Learning")
+
+        # 遮蔽显示密钥
+        masked_key = f"{api_key[:10]}...{api_key[-4:]}"
+        print(f"✅ OpenRouter API 密钥: {masked_key}")
+        print(f"📦 使用模型: {model_name}")
+        print(f"🌐 Base URL: {base_url}")
+        print(f"📱 应用名称: {app_name}")
+
+        # 使用 OpenRouter
+        from langchain_openai import ChatOpenAI
+        model = ChatOpenAI(
+            model=model_name,
+            openai_api_key=api_key,
+            openai_api_base=base_url,
+            temperature=temperature,
+            default_headers={
+                "HTTP-Referer": "https://github.com/yourusername/lang_learn",
+                "X-Title": app_name,
+            }
+        )
+
+    elif provider == "anthropic":
+        # Anthropic 直接配置
+        api_key = os.getenv("ANTHROPIC_API_KEY")
+        if not api_key:
+            print(
+                "❌ 错误: ANTHROPIC_API_KEY 未设置\n"
+                "请在 .env 文件中添加: ANTHROPIC_API_KEY=your-key\n"
+                "获取地址: https://console.anthropic.com/settings/keys"
+            )
+            raise EnvironmentError("ANTHROPIC_API_KEY is required")
+
+        # 遮蔽显示密钥
+        masked_key = f"{api_key[:10]}...{api_key[-4:]}"
+        print(f"✅ Anthropic API 密钥: {masked_key}")
+        print(f"📦 使用模型: claude-sonnet-4-5-20250929")
+
+        model = init_chat_model(
+            "claude-sonnet-4-5-20250929",
+            temperature=temperature
+        )
+
+    elif provider == "openai":
+        # OpenAI 直接配置
+        api_key = os.getenv("OPENAI_API_KEY")
+        if not api_key:
+            print(
+                "❌ 错误: OPENAI_API_KEY 未设置\n"
+                "请在 .env 文件中添加: OPENAI_API_KEY=your-key"
+            )
+            raise EnvironmentError("OPENAI_API_KEY is required")
+
+        masked_key = f"{api_key[:10]}...{api_key[-4:]}"
+        print(f"✅ OpenAI API 密钥: {masked_key}")
+        print(f"📦 使用模型: gpt-4-turbo")
+
+        from langchain_openai import ChatOpenAI
+        model = ChatOpenAI(
+            model="gpt-4-turbo",
+            openai_api_key=api_key,
+            temperature=temperature
+        )
+
+    else:
+        raise ValueError(
+            f"不支持的 LLM 提供者: {provider}\n"
+            f"支持的提供者: anthropic, openrouter, openai"
+        )
+
+    print("="*60)
+    print(f"✅ 模型初始化成功！\n")
+
+    return model
+
+
+# Initialize model
+model = get_model()
 
 
 # ============================================================================

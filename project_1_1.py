@@ -18,6 +18,7 @@ Project 1.1: 改进工具调用 Agent
 import operator
 import os
 from typing import Literal
+from pathlib import Path
 
 # Third-party imports
 from typing_extensions import TypedDict, Annotated
@@ -26,6 +27,20 @@ from langchain.tools import tool
 from langchain.chat_models import init_chat_model
 from langchain.messages import AnyMessage, SystemMessage, HumanMessage, ToolMessage
 from langgraph.graph import StateGraph, START, END
+
+# Load environment variables from .env file
+try:
+    from dotenv import load_dotenv
+    # 获取当前文件所在目录
+    current_dir = Path(__file__).parent
+    env_path = current_dir / '.env'
+
+    # 加载 .env 文件
+    load_dotenv(dotenv_path=env_path)
+    print(f"✅ 已加载环境变量从: {env_path}")
+except ImportError:
+    print("⚠️  python-dotenv 未安装，将从系统环境变量读取")
+    print("   推荐安装: pip install python-dotenv")
 
 # Optional IPython support
 try:
@@ -40,11 +55,19 @@ except ImportError:
 # ============================================================================
 
 # Check for API key
-if not os.getenv("ANTHROPIC_API_KEY"):
+api_key = os.getenv("ANTHROPIC_API_KEY")
+if not api_key:
     print(
-        "Warning: ANTHROPIC_API_KEY environment variable not set.\n"
-        "Please set it before running: export ANTHROPIC_API_KEY='your-key'"
+        "❌ 错误: ANTHROPIC_API_KEY 未设置\n"
+        "请通过以下方式之一设置:\n"
+        "1. 创建 .env 文件并添加: ANTHROPIC_API_KEY=your-key\n"
+        "2. 设置环境变量: export ANTHROPIC_API_KEY='your-key'"
     )
+    raise EnvironmentError("ANTHROPIC_API_KEY is required")
+else:
+    # 只显示密钥的前缀和后缀，保护隐私
+    masked_key = f"{api_key[:10]}...{api_key[-4:]}"
+    print(f"✅ API 密钥已加载: {masked_key}")
 
 model = init_chat_model(
     "claude-sonnet-4-5-20250929",
